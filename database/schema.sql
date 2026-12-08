@@ -1,12 +1,14 @@
 -- =============================================================================
 -- Aethra: The Living Dungeon  --  PostgreSQL schema (PostgreSQL 12+)
 --
--- Run:   psql -d aethra -v ON_ERROR_STOP=1 -f db/schema.sql
+-- Run:   psql -d aethra -v ON_ERROR_STOP=1 -f database/schema.sql
 -- Re-running is safe: everything is dropped and recreated (DEV ONLY!).
 -- =============================================================================
 
 BEGIN;
 
+DROP TABLE IF EXISTS battle_states   CASCADE;
+DROP TABLE IF EXISTS quest_reward_table CASCADE;
 DROP TABLE IF EXISTS story_flags     CASCADE;
 DROP TABLE IF EXISTS player_quests   CASCADE;
 DROP TABLE IF EXISTS quests          CASCADE;
@@ -37,7 +39,7 @@ CREATE TABLE classes (
 -- -----------------------------------------------------------------------------
 CREATE TABLE players (
     id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name          varchar(32) NOT NULL CHECK (length(btrim(name)) > 0),
+    name          varchar(40) NOT NULL CHECK (length(btrim(name)) > 0),
     gender        varchar(6)  NOT NULL CHECK (gender IN ('male', 'female')),
     class_id      smallint    NOT NULL REFERENCES classes(id),
     level         integer     NOT NULL DEFAULT 1 CHECK (level >= 1),
@@ -47,6 +49,8 @@ CREATE TABLE players (
     coins         integer     NOT NULL DEFAULT 0 CHECK (coins >= 0),
     current_floor integer     NOT NULL DEFAULT 1
                   CHECK (current_floor BETWEEN 1 AND 100),
+    -- level-ups not yet spent: each one lets the hero swap in a new power
+    pending_power_picks integer NOT NULL DEFAULT 0 CHECK (pending_power_picks >= 0),
     created_at    timestamptz NOT NULL DEFAULT now(),
     updated_at    timestamptz NOT NULL DEFAULT now(),
     CHECK (hp <= max_hp),
@@ -88,6 +92,8 @@ CREATE TABLE player_powers (
     class_id  smallint NOT NULL,
     slot      smallint NOT NULL CHECK (slot BETWEEN 1 AND 4),
     power_id  integer  NOT NULL,
+    -- turns left before this power can be used again (0 = ready); reset after each fight
+    cooldown_remaining integer NOT NULL DEFAULT 0 CHECK (cooldown_remaining BETWEEN 0 AND 4),
     PRIMARY KEY (player_id, slot),
     -- DEFERRABLE so two slots can be swapped inside one transaction
     UNIQUE (player_id, power_id) DEFERRABLE INITIALLY IMMEDIATE,
@@ -135,6 +141,8 @@ CREATE TABLE items (
     effect_value integer NOT NULL DEFAULT 0 CHECK (effect_value >= 0),
     drop_chance  numeric(5,4) NOT NULL DEFAULT 0.0500 CHECK (drop_chance BETWEEN 0 AND 1),
     min_floor    integer NOT NULL DEFAULT 1 CHECK (min_floor BETWEEN 1 AND 100),
+    -- "creative" items get a generated name later (stored per hero in inventory.custom_name)
+    is_creative  boolean NOT NULL DEFAULT false,
     description  text NOT NULL DEFAULT ''
 );
 
@@ -144,6 +152,8 @@ CREATE TABLE inventory (
     item_id   integer NOT NULL REFERENCES items(id),
     quantity  integer NOT NULL DEFAULT 1 CHECK (quantity > 0),
     equipped  boolean NOT NULL DEFAULT false,
+    custom_name varchar(80),                          -- generated name of a "creative" item
+    acquired_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (player_id, item_id)
 );
 
@@ -155,14 +165,33 @@ CREATE TABLE quests (
     title          varchar(120) NOT NULL UNIQUE,
     giver          varchar(60)  NOT NULL,            -- NPC who gives the quest
     description    text NOT NULL DEFAULT '',
+    -- creator = written by hand; random_reward = reward drawn from quest_reward_table;
+    -- generated = placeholder for quests invented later
+    quest_type        varchar(13) NOT NULL DEFAULT 'creator'
+                      CHECK (quest_type IN ('creator', 'random_reward', 'generated')),
+    target_enemy_type varchar(10)                      -- NULL = any enemy counts
+                      CHECK (target_enemy_type IN ('slime', 'skeleton', 'demon', 'dragon', 'boss')),
+    target_count      integer NOT NULL DEFAULT 1 CHECK (target_count >= 1),
     coin_reward    integer NOT NULL DEFAULT 0 CHECK (coin_reward >= 0),
     item_reward_id integer REFERENCES items(id) ON DELETE SET NULL   -- optional
+);
+
+-- Reward table for random_reward quests: one row = one possible reward.
+CREATE TABLE quest_reward_table (
+    id          integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    reward_type varchar(5) NOT NULL CHECK (reward_type IN ('coins', 'item')),
+    coins       integer CHECK (coins > 0),
+    item_id     integer REFERENCES items(id) ON DELETE CASCADE,
+    weight      integer NOT NULL DEFAULT 1 CHECK (weight > 0),
+    CHECK (   (reward_type = 'coins' AND coins IS NOT NULL AND item_id IS NULL)
+           OR (reward_type = 'item'  AND item_id IS NOT NULL AND coins IS NULL))
 );
 
 CREATE TABLE player_quests (
     player_id    bigint  NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     quest_id     integer NOT NULL REFERENCES quests(id)  ON DELETE CASCADE,
     status       varchar(6) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'done')),
+    progress     integer NOT NULL DEFAULT 0 CHECK (progress >= 0),   -- enemies defeated so far
     accepted_at  timestamptz NOT NULL DEFAULT now(),
     completed_at timestamptz,
     PRIMARY KEY (player_id, quest_id),
@@ -178,6 +207,20 @@ CREATE TABLE story_flags (
     flag_value boolean NOT NULL DEFAULT true,
     set_at     timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (player_id, flag_key)
+);
+
+-- -----------------------------------------------------------------------------
+-- battle_states: the fight in progress (at most one per hero). Rows are deleted
+-- when the fight ends. Keeps the enemy's hp between turns.
+-- -----------------------------------------------------------------------------
+CREATE TABLE battle_states (
+    player_id          bigint  PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+    floor_number       integer NOT NULL REFERENCES dungeon_floors(floor_number),
+    enemy_hp           integer NOT NULL CHECK (enemy_hp >= 0),
+    turn_count         integer NOT NULL DEFAULT 0 CHECK (turn_count >= 0),
+    hero_guarding      boolean NOT NULL DEFAULT false,
+    hero_guard_percent integer NOT NULL DEFAULT 50 CHECK (hero_guard_percent BETWEEN 0 AND 100),
+    started_at         timestamptz NOT NULL DEFAULT now()
 );
 
 -- Keep players.updated_at fresh.

@@ -1,0 +1,21 @@
+# Aethra server configuration. Every value can be overridden with an environment variable.
+spring:
+  application:
+    name: aethra-server
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/aethra}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    open-in-view: false          # no lazy loading in controllers: services build the DTOs
+    hibernate:
+      ddl-auto: validate         # the schema comes from database/schema.sql, never from Hibernate
+
+server:
+  port: ${PORT:8080}
+
+engine:
+  # Location of the compiled C++ combat engine (the `aethra` executable).
+  path: ${ENGINE_PATH:../engine/build/aethra}
+  # The engine is killed if it has not answered after this many milliseconds.
+  timeout-ms: ${ENGINE_TIMEOUT_MS:2000}
