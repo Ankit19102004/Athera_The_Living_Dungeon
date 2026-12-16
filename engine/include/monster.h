@@ -66,6 +66,8 @@ public:
     EnemyType type() const { return type_; }
     int floor() const { return floor_; }
     Power& power() { return power_; }
+    // Replaces the monster's power (used for boss moves whose name/value come from the database).
+    void setPower(Power p) { power_ = std::move(p); }
     int xpReward() const { return type_ == EnemyType::Boss ? 1000 : 5 + 3 * floor_; }
     int coinReward() const { return type_ == EnemyType::Boss ? 1000 : 2 + 2 * floor_; }
 

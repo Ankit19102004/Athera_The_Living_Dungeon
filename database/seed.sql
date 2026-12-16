@@ -76,7 +76,7 @@ JOIN powers  p ON p.name = m.power_name;
 --  skeleton hp 15+4f   power Bone Slash    4+f/2
 --  demon    hp 40+6f   power Hellfire      8+f/2
 --  dragon   hp 80+8f   power Dragon Breath 10+3f/5
---  boss     hp 5000    power Dungeon Wrath 60  (special enemy, fight not implemented yet)
+--  boss     hp 500 "Hollow King" (see enemy_moves below; floor row updated after the insert)
 --  rewards  xp 5+3f, coins 2+2f  (boss: 1000 / 1000)
 INSERT INTO dungeon_floors
     (floor_number, enemy_type, enemy_name, enemy_hp, enemy_power_name,
@@ -87,7 +87,7 @@ SELECT f, t,
               ELSE 'Aethra, the Living Dungeon' END,
        CASE t WHEN 'slime' THEN 12 + 4*f WHEN 'skeleton' THEN 15 + 4*f
               WHEN 'demon' THEN 40 + 6*f WHEN 'dragon' THEN 80 + 8*f
-              ELSE 5000 END,
+              ELSE 500 END,
        CASE t WHEN 'slime' THEN 'Splash' WHEN 'skeleton' THEN 'Bone Slash'
               WHEN 'demon' THEN 'Hellfire' WHEN 'dragon' THEN 'Dragon Breath'
               ELSE 'Dungeon Wrath' END,
@@ -161,3 +161,25 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM quest_reward_table);
 
 COMMIT;
+
+-- ---- boss "Hollow King" (floor 100): max hp and move powers live HERE, not in code ----------
+-- (The boss hp of the floor row is updated by the UPDATE below; boss_state copies it per hero.)
+UPDATE dungeon_floors
+   SET enemy_name = 'Hollow King', enemy_hp = 500, enemy_power_name = 'Dragon Breath', enemy_power_value = 12
+ WHERE floor_number = 100;
+
+INSERT INTO enemy_moves (enemy_type, name, power_type, power_value, cooldown, min_phase, ignores_guard, visible, weight) VALUES
+    ('boss', 'Dragon Breath', 'damage', 12, 0, 1, false, true, 2),   -- the normal dragon move
+    ('boss', 'Hollow Gaze',   'damage', 18, 0, 1, true,  true, 1),   -- cannot be guarded against
+    ('boss', 'Hollow Storm',  'damage', 26, 2, 2, false, true, 1)    -- phase 2 only, 2-turn cooldown
+ON CONFLICT (enemy_type, name) DO NOTHING;
+
+INSERT INTO story_flags_def (name, description) VALUES
+    ('spared_guard',   'The hero won the floor-25 fight using only guard powers, without defeating the guard.'),
+    ('found_lantern',  'The hero picked up the Ember Lantern from a loot drop.'),
+    ('wounded_hollow', 'The Hollow King lost phase 1 while the hero had less than 25% hp.')
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO items (name, item_type, price, effect_type, effect_value, drop_chance, min_floor, description)
+VALUES ('Ember Lantern', 'armor', 0, 'max_hp_bonus', 5, 0.0600, 40, 'A lantern whose flame never dies. +5 max HP.')
+ON CONFLICT (name) DO NOTHING;

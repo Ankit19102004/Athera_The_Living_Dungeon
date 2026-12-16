@@ -9,6 +9,7 @@
 //            level (default 1), powers: [4 names] (default: first 4 of the class pool),
 //            cooldowns: {"Power Strike": 2}
 //   "type":  slime|skeleton|demon|dragon|boss -> a Monster (defaults to `name`), floor (default 1)
+//            optional power override: "power":"Hollow Gaze","power_value":30[,"power_type":"damage"]
 //   anything else -> a plain Character with no powers (a training dummy)
 // attacker.power names the power to use (a monster defaults to its own power).
 // On any error the program prints {"error":"..."} and exits with status 1.
@@ -49,7 +50,14 @@ std::unique_ptr<Character> buildCombatant(const Json& o) {
         }
         c = std::move(p);
     } else if (auto et = parseEnemyType(o.getString("type", name))) {
-        c = std::make_unique<Monster>(*et, static_cast<int>(o.getInt("floor", 1)), name);
+        auto m = std::make_unique<Monster>(*et, static_cast<int>(o.getInt("floor", 1)), name);
+        // Optional power override (boss moves live in the database): power + power_value [+ power_type].
+        if (o.has("power") && o.has("power_value")) {
+            std::string t = toLower(o.getString("power_type", "damage"));
+            PowerType pt = t == "heal" ? PowerType::Heal : t == "guard" ? PowerType::Guard : PowerType::Damage;
+            m->setPower(Power(o.getString("power"), pt, static_cast<int>(o.getInt("power_value")), 0));
+        }
+        c = std::move(m);
     } else {
         c = std::make_unique<Character>(name, hp, std::max(hp, 1));
     }

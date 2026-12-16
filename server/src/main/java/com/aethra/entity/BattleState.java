@@ -24,6 +24,12 @@ public class BattleState {
     @Column(name = "hero_guard_percent", nullable = false)
     private int heroGuardPercent = 50;
 
+    /** Floor-25 "spare the guard" tracking: true until a non-guard power is used; streak = guard turns so far. */
+    @Column(name = "guard_only", nullable = false)
+    private boolean guardOnly = true;
+    @Column(name = "guard_streak", nullable = false)
+    private int guardStreak;
+
     protected BattleState() {}
     public BattleState(Long heroId) { this.heroId = heroId; }
 
@@ -31,6 +37,13 @@ public class BattleState {
     public void begin(int floor, int enemyHp) {
         this.floorNumber = floor; this.enemyHp = enemyHp; this.turnCount = 0;
         this.heroGuarding = false; this.heroGuardPercent = 50;
+        this.guardOnly = true; this.guardStreak = 0;
+    }
+    public boolean isGuardOnly() { return guardOnly; }
+    public int getGuardStreak() { return guardStreak; }
+    /** Records the type of the power the hero just used: a guard power extends the streak, anything else ends the "guard only" rule. */
+    public void recordPowerUsed(String powerType) {
+        if ("guard".equals(powerType)) guardStreak++; else guardOnly = false;
     }
     public Long getHeroId() { return heroId; }
     public Integer getFloorNumber() { return floorNumber; }

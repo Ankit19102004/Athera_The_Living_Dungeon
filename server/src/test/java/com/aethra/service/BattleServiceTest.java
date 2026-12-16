@@ -3,6 +3,8 @@ package com.aethra.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -52,6 +54,8 @@ class BattleServiceTest {
     @Mock BattleStateRepository battles;
     @Mock LootService loot;
     @Mock QuestService quests;
+    @Mock RunService runs;
+    @Mock StoryFlagService flags;
 
     final FakeEngineClient engine = new FakeEngineClient();
     BattleService service;
@@ -61,7 +65,7 @@ class BattleServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new BattleService(heroes, floors, heroPowers, battles, engine, new ProgressionService(), loot, quests);
+        service = new BattleService(heroes, floors, heroPowers, battles, engine, new ProgressionService(), loot, quests, runs, flags);
         hero = new Hero("Aria", "female", new ClassDef((short) 1, "Warrior", 60, 10));
         hero.setId(7L);
         hero.setCurrentFloor(3);
@@ -282,5 +286,64 @@ class BattleServiceTest {
         assertThatThrownBy(() -> service.fight(99L, "Slash"))
                 .isInstanceOfSatisfying(com.aethra.error.NotFoundException.class,
                         e -> assertThat(e.getStatus().value()).isEqualTo(404));
+    }
+
+    // ---- floor 25: sparing the guard ----------------------------------------------------
+
+    private BattleState guardFight(int streak, boolean guardOnly) {
+        hero.setCurrentFloor(25);
+        floor = new DungeonFloor(25, "dragon", "Dragon", 280, "Dragon Breath", 25, 80, 52);
+        when(floors.findById(25)).thenReturn(Optional.of(floor));
+        slots = List.of(
+                new HeroPower(7L, 1, (short) 1, new Power("Slash", "damage", 7, 0)),
+                new HeroPower(7L, 2, (short) 1, new Power("Guard", "guard", 50, 1)),
+                new HeroPower(7L, 3, (short) 1, new Power("Iron Skin", "guard", 75, 3)),
+                new HeroPower(7L, 4, (short) 1, new Power("Whirlwind", "damage", 9, 2)));
+        when(heroPowers.findByIdHeroIdOrderByIdSlot(7L)).thenReturn(slots);
+        BattleState st = new BattleState(7L);
+        st.begin(25, 200);
+        for (int i = 0; i < streak; i++) st.recordPowerUsed("guard");
+        if (!guardOnly) st.recordPowerUsed("damage");
+        when(battles.findById(7L)).thenReturn(Optional.of(st));
+        return st;
+    }
+
+    @Test
+    void guardOnlyTurnsOnFloor25LetTheHeroPassWithoutKillingTheGuard() {
+        guardFight(1, true);                                          // one guard turn done, this is the second
+        engine.enqueue(new EngineResponse(0, 0, 60, 200, "Aria braces for the next hit."))
+              .enqueue(new EngineResponse(12, 0, 200, 48, "Dragon uses Dragon Breath on Aria for 12. (guarded)"));
+
+        BattleResponse r = service.fight(7L, "Iron Skin");
+
+        assertThat(r.status()).isEqualTo("WON");
+        assertThat(r.currentFloor()).isEqualTo(26);
+        assertThat(r.enemyHp()).isEqualTo(200);                       // the guard was not defeated
+        verify(flags).onFightEnded(hero, 25, true, false, true, 2);
+        verify(loot, never()).rollAndGrant(any(), any(), anyLong()); // no kill, no loot
+        verify(quests, never()).recordKill(any(), any(), anyLong());
+    }
+
+    @Test
+    void aDamagePowerBreaksTheGuardOnlyRule() {
+        guardFight(1, true);
+        engine.enqueue(new EngineResponse(7, 0, 60, 193, "Aria slashes Dragon for 7."))
+              .enqueue(new EngineResponse(12, 0, 193, 48, "Dragon uses Dragon Breath on Aria for 12."));
+
+        BattleResponse r = service.fight(7L, "Slash");
+
+        assertThat(r.status()).isEqualTo("ONGOING");
+        assertThat(r.currentFloor()).isEqualTo(25);
+        verify(flags, never()).onFightEnded(any(), anyInt(), eq(true), eq(false), anyBoolean(), anyInt());
+    }
+
+    @Test
+    void killingTheGuardOnFloor25NeverSparesIt() {
+        guardFight(1, true);
+        engine.enqueue(new EngineResponse(200, 0, 60, 0, "Aria slashes Dragon for 200."));
+
+        BattleResponse r = service.fight(7L, "Iron Skin");           // engine says the guard died anyway
+        assertThat(r.status()).isEqualTo("WON");
+        verify(flags).onFightEnded(hero, 25, true, true, true, 2);   // enemyDefeated = true: no spared_guard
     }
 }

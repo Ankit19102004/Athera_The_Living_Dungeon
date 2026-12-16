@@ -20,7 +20,8 @@ INSERT INTO dungeon_floors (floor_number, enemy_type, enemy_name, enemy_hp, enem
                             enemy_power_value, enemy_power_cooldown, xp_reward, coin_reward) VALUES
   (1,   'slime',    'Slime',    16, 'Splash',        3, 0,    8,    4),
   (2,   'skeleton', 'Skeleton', 23, 'Bone Slash',    5, 0,   11,    6),
-  (100, 'boss',     'Aethra, the Living Dungeon', 5000, 'Dungeon Wrath', 60, 0, 1000, 1000);
+  (25,  'dragon',   'Dragon',  280, 'Dragon Breath', 25, 0,   80,   52),
+  (100, 'boss',     'Hollow King', 500, 'Dragon Breath', 12, 0, 1000, 1000);
 
 -- ---- items (same names and prices as database/seed.sql; drop weight 0 = never dropped, so tests are deterministic) ----
 INSERT INTO items (name, item_type, price, effect_type, effect_value, drop_chance, min_floor, is_creative, description) VALUES
@@ -40,3 +41,17 @@ INSERT INTO quests (title, giver, description, quest_type, target_enemy_type, ta
 
 -- only one possible random reward, so the result is predictable
 INSERT INTO quest_reward_table (reward_type, coins, item_id, weight) VALUES ('coins', 50, NULL, 1);
+
+-- ---- boss moves and story flags (same values as database/seed.sql) ----
+INSERT INTO enemy_moves (enemy_type, name, power_type, power_value, cooldown, min_phase, ignores_guard, visible, weight) VALUES
+  ('boss', 'Dragon Breath', 'damage', 12, 0, 1, false, true, 2),
+  ('boss', 'Hollow Gaze',   'damage', 18, 0, 1, true,  true, 1),
+  ('boss', 'Hollow Storm',  'damage', 26, 2, 2, false, true, 1);
+
+INSERT INTO story_flags_def (name, description) VALUES
+  ('spared_guard',   'Won the floor-25 fight with guard powers only.'),
+  ('found_lantern',  'Picked up the Ember Lantern.'),
+  ('wounded_hollow', 'Boss lost phase 1 while the hero was below 25% hp.');
+
+INSERT INTO items (name, item_type, price, effect_type, effect_value, drop_chance, min_floor, is_creative, description)
+VALUES ('Ember Lantern', 'armor', 0, 'max_hp_bonus', 5, 0, 40, false, 'A lantern whose flame never dies.');

@@ -34,7 +34,8 @@ public class StoreService {
 
     @Transactional(readOnly = true)
     public List<ItemView> listItems() {
-        return items.findAllByOrderByIdAsc().stream().map(ItemView::of).toList();
+        // items priced 0 (the Ember Lantern) are drop-only: they are not for sale
+        return items.findAllByOrderByIdAsc().stream().filter(i -> i.getPrice() > 0).map(ItemView::of).toList();
     }
 
     /** Buys one item: 402 if the hero cannot afford it. Subtracts the price and adds the item. */
@@ -42,6 +43,8 @@ public class StoreService {
     public InventoryResponse buy(Long heroId, Integer itemId) {
         Hero hero = lockHero(heroId);
         Item item = findItem(itemId);
+        if (item.getPrice() <= 0)
+            throw new ConflictException("NOT_FOR_SALE", "'" + item.getName() + "' cannot be bought; it can only be found.");
         if (hero.getCoins() < item.getPrice())
             throw new PaymentRequiredException("INSUFFICIENT_COINS", "'" + item.getName() + "' costs "
                     + item.getPrice() + " coins but the hero has only " + hero.getCoins() + ".");

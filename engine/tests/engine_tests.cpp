@@ -203,6 +203,12 @@ static void testData() {
     CHECK(Monster::forFloor(30).power().value() > Monster::forFloor(22).power().value());
     CHECK(Monster::forFloor(5).maxHp() == 12 + 4 * 5);
 
+    {   // a monster's power can be replaced (boss moves come from the database)
+        Monster boss(EnemyType::Boss, 100, "Hollow King");
+        boss.setPower(Power("Hollow Gaze", PowerType::Damage, 30, 0));
+        CHECK(boss.power().name() == "Hollow Gaze" && boss.power().value() == 30);
+    }
+
     Json j = Json::parse(R"({"a":[1,2.5,"x\nA"],"b":{"c":true,"d":null}})");
     CHECK(j.find("a")->items().size() == 3);
     CHECK(j.find("a")->items()[2].asString() == "x\nA");

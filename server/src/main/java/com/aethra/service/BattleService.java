@@ -13,7 +13,6 @@ import com.aethra.entity.Hero;
 import com.aethra.entity.HeroPower;
 import com.aethra.entity.Item;
 import com.aethra.entity.Power;
-import com.aethra.error.BadRequestException;
 import com.aethra.error.ConflictException;
 import com.aethra.error.NotFoundException;
 import com.aethra.repository.BattleStateRepository;
@@ -45,13 +44,16 @@ public class BattleService {
     private final ProgressionService progression;
     private final LootService loot;
     private final QuestService quests;
+    private final RunService runs;
+    private final StoryFlagService flags;
 
     public BattleService(HeroRepository heroes, DungeonFloorRepository floors, HeroPowerRepository heroPowers,
                          BattleStateRepository battles, EngineClient engine, ProgressionService progression,
-                         LootService loot, QuestService quests) {
+                         LootService loot, QuestService quests,
+                         RunService runs, StoryFlagService flags) {
         this.heroes = heroes; this.floors = floors; this.heroPowers = heroPowers;
         this.battles = battles; this.engine = engine; this.progression = progression;
-        this.loot = loot; this.quests = quests;
+        this.loot = loot; this.quests = quests; this.runs = runs; this.flags = flags;
     }
 
     @Transactional
@@ -64,7 +66,9 @@ public class BattleService {
         DungeonFloor floor = floors.findById(hero.getCurrentFloor())
                 .orElseThrow(() -> new NotFoundException("FLOOR_NOT_FOUND", "Floor " + hero.getCurrentFloor() + " does not exist"));
         if (floor.isBoss())
-            throw new ConflictException("BOSS_FIGHT_NOT_AVAILABLE", "The boss fight on floor 100 is not available yet.");
+            throw new ConflictException("BOSS_FIGHT_NOT_AVAILABLE",
+                    "The Hollow King is fought with POST /api/heroes/{id}/boss/battles.");
+        runs.requireActive(heroId);                            // a finished run cannot fight any more
 
         // continue the fight in progress, or start a new one with fresh cooldowns
         List<HeroPower> slots = heroPowers.findByIdHeroIdOrderByIdSlot(heroId);
@@ -75,18 +79,14 @@ public class BattleService {
         }
 
         // b. the power must be one of the 4 active slots and ready
-        String wanted = requestedPower.trim();
-        HeroPower chosen = slots.stream().filter(s -> s.getPower().getName().equalsIgnoreCase(wanted)).findFirst()
-                .orElseThrow(() -> new BadRequestException("POWER_NOT_EQUIPPED",
-                        "'" + requestedPower + "' is not one of this hero's 4 active powers"));
-        if (chosen.getCooldownRemaining() > 0)
-            throw new ConflictException("POWER_ON_COOLDOWN", chosen.getPower().getName() + " is on cooldown for "
-                    + chosen.getCooldownRemaining() + " more turn(s).");
+        HeroPower chosen = PowerRules.pick(slots, requestedPower);
         Power power = chosen.getPower();
 
         int turn = state.getTurnCount() + 1;
         state.setTurnCount(turn);
         state.setHeroGuarding(false);                          // last turn's guard ends when the hero acts again
+        state.recordPowerUsed(power.getType());                // floor 25: tracks the guard-only rule
+        runs.recordTurn(hero);                                 // the run starts at the first turn
         List<String> slotNames = slots.stream().map(s -> s.getPower().getName()).toList();
 
         // c. hero attacks (the engine does the maths)
@@ -99,7 +99,7 @@ public class BattleService {
         // d. keep the new hp values and the cooldowns
         hero.setHp(heroTurn.attackerHp());
         state.setEnemyHp(heroTurn.defenderHp());
-        updateCooldowns(slots, chosen);
+        PowerRules.updateCooldowns(slots, chosen);
         if ("guard".equals(power.getType())) {
             state.setHeroGuarding(true);
             state.setHeroGuardPercent(power.getValue());
@@ -114,6 +114,8 @@ public class BattleService {
             int levels = progression.applyXp(hero, xp);
             // 2. loot drop (goes straight into the inventory)
             Optional<Item> drop = loot.rollAndGrant(hero, floor, winSeed);
+            flags.onLoot(hero, drop);                              // Ember Lantern -> found_lantern
+            flags.onFightEnded(hero, floor.getFloorNumber(), true, true, state.isGuardOnly(), state.getGuardStreak());
             // 3. + 4. quest progress; a quest that reaches its target is done and pays its reward once
             List<QuestUpdateView> questUpdates = quests.recordKill(hero, floor.getEnemyType(), winSeed);
             // 5. next floor
@@ -136,9 +138,24 @@ public class BattleService {
         // f. hero defeated
         if (hero.getHp() <= 0) {
             hero.setHp(0);
+            flags.onFightEnded(hero, floor.getFloorNumber(), false, false, state.isGuardOnly(), state.getGuardStreak());
             endBattle(state, slots);
             return new BattleResponse(heroTurn.summary(), enemyTurn.summary(), 0, hero.getMaxHp(), state.getEnemyHp(), turn,
                     "LOST", false, true, 0, 0, 0, hero.getCurrentFloor(), hero.getPendingPowerPicks(), null, List.of());
+        }
+
+        // floor 25: the guard-only rule is met and the hero is still standing -> the guard lets the hero pass
+        if (StoryFlagService.guardRuleMet(floor.getFloorNumber(), state.isGuardOnly(), state.getGuardStreak())) {
+            int xp = floor.getXpReward(), coins = floor.getCoinReward();
+            hero.setCoins(hero.getCoins() + coins);
+            int levels = progression.applyXp(hero, xp);
+            flags.onFightEnded(hero, floor.getFloorNumber(), true, false, state.isGuardOnly(), state.getGuardStreak());
+            hero.setCurrentFloor(Math.min(MAX_FLOOR, hero.getCurrentFloor() + 1));
+            int enemyHp = state.getEnemyHp();
+            endBattle(state, slots);
+            return new BattleResponse(heroTurn.summary() + " The guard lowers its weapon and lets you pass.",
+                    enemyTurn.summary(), hero.getHp(), hero.getMaxHp(), enemyHp, turn, "WON", true, false,
+                    xp, coins, levels, hero.getCurrentFloor(), hero.getPendingPowerPicks(), null, List.of());
         }
 
         battles.save(state);
@@ -152,14 +169,6 @@ public class BattleService {
      */
     static long seed(Long heroId, int turn, boolean enemyActs) {
         return heroId * 1_000_000L + turn * 2L + (enemyActs ? 1 : 0);
-    }
-
-    /** The used power starts its cooldown; every other power that was cooling down loses one turn. */
-    private static void updateCooldowns(List<HeroPower> slots, HeroPower used) {
-        for (HeroPower s : slots) {
-            if (s == used) s.setCooldownRemaining(s.getPower().getCooldown());
-            else if (s.getCooldownRemaining() > 0) s.setCooldownRemaining(s.getCooldownRemaining() - 1);
-        }
     }
 
     /** The fight is over: forget the fight state and clear the cooldowns. */
