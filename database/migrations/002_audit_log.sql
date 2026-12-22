@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS audit_log (
+  id SERIAL PRIMARY KEY, who TEXT NOT NULL, table_name TEXT NOT NULL, row_id TEXT NOT NULL,
+  old_value TEXT, new_value TEXT, at TIMESTAMPTZ NOT NULL
+);

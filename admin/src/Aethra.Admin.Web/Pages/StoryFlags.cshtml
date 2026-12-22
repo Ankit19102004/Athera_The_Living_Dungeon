@@ -1,0 +1,128 @@
+@page
+@model Aethra.Admin.Web.Pages.StoryFlagsModel
+
+@{
+    ViewData["Title"] = "Story Flags";
+}
+
+<div class="page-heading">
+    <div class="eyebrow">GAME CONTENT / STORY FLAGS</div>
+    <h1>Story Flags</h1>
+    <p class="lead">
+        View the story progression flags used by the game.
+        These definitions are read-only.
+    </p>
+</div>
+
+<div class="notice-panel">
+    <strong>Read-only configuration</strong>
+    <p class="mb-0">
+        Story flag definitions are managed by the game system.
+        Administrators can view them but cannot modify or delete them.
+    </p>
+</div>
+
+<div class="dashboard-grid mt-4">
+
+    <div class="stat-card">
+        <span>Total Flags</span>
+        <strong>@Model.Flags.Count</strong>
+        <small>Registered definitions</small>
+    </div>
+
+    <div class="stat-card">
+        <span>Categories</span>
+        <strong>@Model.Flags.Select(f => f.Category).Distinct().Count()</strong>
+        <small>Story categories</small>
+    </div>
+
+    <div class="stat-card">
+        <span>Main Story Flags</span>
+        <strong>@Model.Flags.Count(f => f.Category == "Main Story")</strong>
+        <small>Main story progression</small>
+    </div>
+
+    <div class="stat-card">
+        <span>Default True</span>
+        <strong>@Model.Flags.Count(f => f.DefaultValue)</strong>
+        <small>Initially enabled flags</small>
+    </div>
+
+</div>
+
+<div class="content-panel mt-4 mb-5">
+
+    <div class="section-heading">
+        <div>
+            <div class="eyebrow">STORY CONFIGURATION</div>
+            <h2>Registered Story Flags</h2>
+        </div>
+
+        <span class="badge bg-dark">
+            @Model.Flags.Count Flags
+        </span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table align-middle admin-table">
+
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Flag Name</th>
+                    <th>Description</th>
+                    <th>Story Event</th>
+                    <th>Category</th>
+                    <th>Default Value</th>
+                    <th>Access</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var flag in Model.Flags)
+                {
+                    <tr>
+                        <td>#@flag.Id</td>
+
+                        <td>
+                            <code class="flag-code">@flag.FlagName</code>
+                        </td>
+
+                        <td class="flag-description">
+                            @flag.Description
+                        </td>
+
+                        <td>@flag.StoryEvent</td>
+
+                        <td>
+                            <span class="badge bg-info text-dark">
+                                @flag.Category
+                            </span>
+                        </td>
+
+                        <td>
+                            @if (flag.DefaultValue)
+                            {
+                                <span class="badge bg-success">True</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">False</span>
+                            }
+                        </td>
+
+                        <td>
+                            <span class="readonly-badge">Read Only</span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+
+        </table>
+    </div>
+
+    <div class="story-footer">
+        Story flag definitions cannot be changed from the admin panel.
+    </div>
+
+</div>

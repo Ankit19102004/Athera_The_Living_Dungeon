@@ -1,0 +1,108 @@
+@{
+    var currentPage = ViewContext.RouteData.Values["page"]?.ToString();
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>@ViewData["Title"] · Aethra Admin</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+          rel="stylesheet" />
+
+    <link rel="stylesheet"
+          href="~/css/site.css"
+          asp-append-version="true" />
+</head>
+
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+
+            <a class="brand" asp-page="/Index">
+                <span class="brand-mark">A</span>
+                <span class="brand-text">
+                    AETHRA
+                    <small>CREATOR CONSOLE</small>
+                </span>
+            </a>
+
+            <div class="sidebar-section-label">WORKSPACE</div>
+
+            <nav class="sidebar-nav" aria-label="Admin navigation">
+
+                <a class="nav-item @(currentPage == "/Index" ? "active" : "")" asp-page="/Index">
+                    <span class="nav-icon">◈</span> Overview
+                </a>
+
+                <div class="sidebar-section-label">GAME MANAGEMENT</div>
+
+                <a class="nav-item @(currentPage == "/Floors" ? "active" : "")" asp-page="/Floors">
+                    <span class="nav-icon">▦</span> Floors
+                </a>
+
+                <a class="nav-item @(currentPage == "/EnemyMoves" ? "active" : "")" asp-page="/EnemyMoves">
+                    <span class="nav-icon">⚔</span> Enemy Moves
+                </a>
+
+                <a class="nav-item @(currentPage == "/Items" ? "active" : "")" asp-page="/Items">
+                    <span class="nav-icon">◇</span> Items
+                </a>
+
+                <a class="nav-item @(currentPage == "/Quests" ? "active" : "")" asp-page="/Quests">
+                    <span class="nav-icon">☷</span> Quests
+                </a>
+
+                <a class="nav-item @(currentPage == "/Rewards" ? "active" : "")" asp-page="/Rewards">
+                    <span class="nav-icon">✧</span> Rewards
+                </a>
+
+                <div class="sidebar-section-label">GAME INSIGHTS</div>
+
+                <a class="nav-item @(currentPage == "/StoryFlags" ? "active" : "")" asp-page="/StoryFlags">
+                    <span class="nav-icon">⚑</span> Story Flags
+                </a>
+
+                <a class="nav-item @(currentPage == "/Runs" ? "active" : "")" asp-page="/Runs">
+                    <span class="nav-icon">◷</span> Runs
+                </a>
+
+                <a class="nav-item @(currentPage == "/AuditLog" ? "active" : "")" asp-page="/AuditLog">
+                    <span class="nav-icon">≡</span> Audit Log
+                </a>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-footer-title">ADMIN WORKSPACE</div>
+                <span>Game data management</span>
+                <div class="version-label">AETHRA ADMIN · V1.0</div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div class="topbar-title">THE LIVING DUNGEON</div>
+
+                <div class="topbar-right">
+                    <span class="environment-pill">
+                        <span class="status-dot"></span>
+                        CREATOR MODE
+                    </span>
+                </div>
+            </header>
+
+            <div class="page-content">
+                @RenderBody()
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

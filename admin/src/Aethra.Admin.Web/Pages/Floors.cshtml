@@ -1,0 +1,315 @@
+@page
+@model Aethra.Admin.Web.Pages.FloorsModel
+
+@{
+    ViewData["Title"] = "Floors Management";
+}
+
+<section class="hero-panel floors-hero">
+    <p class="eyebrow">GAME MANAGEMENT / DUNGEON</p>
+    <h1>Floor Management</h1>
+    <p class="lead">
+        Configure enemies, difficulty and progression across all 100 dungeon floors.
+    </p>
+</section>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success mt-4">
+        ✓ @TempData["SuccessMessage"]
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger mt-4">
+        @TempData["ErrorMessage"]
+    </div>
+}
+
+<!-- Summary cards -->
+<div class="floor-summary">
+    <div class="floor-summary-card">
+        <span>Total Floors</span>
+        <strong>100</strong>
+        <small>Complete dungeon</small>
+    </div>
+
+    <div class="floor-summary-card">
+        <span>Displayed Floors</span>
+        <strong>@Model.Floors.Count</strong>
+        <small>Current filtered results</small>
+    </div>
+
+    <div class="floor-summary-card boss-summary">
+        <span>Final Boss</span>
+        <strong>Floor 100</strong>
+        <small>Boss floor protected</small>
+    </div>
+</div>
+
+<!-- Search and filters -->
+<section class="floor-toolbar-panel">
+    <div class="table-heading">
+        <div>
+            <p class="eyebrow">FIND A FLOOR</p>
+            <h2>Search & Filter</h2>
+        </div>
+    </div>
+
+    <form method="get" class="floor-filter-form">
+
+        <div class="filter-search">
+            <label class="form-label">Search</label>
+            <input type="text"
+                   name="search"
+                   value="@Model.SearchTerm"
+                   placeholder="Search floor or enemy name..."
+                   class="form-control" />
+        </div>
+
+        <div class="filter-type">
+            <label class="form-label">Enemy Type</label>
+            <select name="type" class="form-select">
+                <option value="All">All enemy types</option>
+
+                @foreach (var type in new[] { "Slime", "Skeleton", "Demon", "Dragon", "Boss" })
+                {
+                    <option value="@type"
+                            selected="@(Model.SelectedType == type ? "selected" : null)">
+                        @type
+                    </option>
+                }
+            </select>
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-dark">
+                Search
+            </button>
+
+            <a asp-page="/Floors" class="btn btn-outline-dark">
+                Reset
+            </a>
+        </div>
+
+    </form>
+</section>
+
+<!-- Edit floor -->
+@if (Model.EditingFloorId.HasValue)
+{
+    <section class="floor-editor">
+
+        <div class="editor-heading">
+            <div>
+                <p class="eyebrow">DUNGEON CONFIGURATION</p>
+                <h2>Edit Floor #@Model.FloorId</h2>
+                <p class="text-muted mb-0">
+                    Update the enemy configuration for this floor.
+                </p>
+            </div>
+
+            <a asp-page="/Floors" class="btn btn-outline-dark">
+                Close
+            </a>
+        </div>
+
+        @if (Model.FloorId == 100)
+        {
+            <div class="alert alert-warning">
+                <strong>Boss Floor Protection:</strong>
+                Floor 100 must remain a Boss. Its enemy type cannot be changed.
+            </div>
+        }
+
+        <form method="post" asp-page-handler="Save">
+
+            <input type="hidden" asp-for="FloorId" />
+
+            <div asp-validation-summary="All"
+                 class="text-danger mb-3">
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label asp-for="EnemyName" class="form-label">
+                        Enemy Name
+                    </label>
+
+                    <input asp-for="EnemyName" class="form-control" />
+                    <span asp-validation-for="EnemyName"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="EnemyType" class="form-label">
+                        Enemy Type
+                    </label>
+
+                    <select asp-for="EnemyType"
+                            class="form-select"
+                            disabled="@(Model.FloorId == 100)">
+
+                        <option value="Slime">Slime</option>
+                        <option value="Skeleton">Skeleton</option>
+                        <option value="Demon">Demon</option>
+                        <option value="Dragon">Dragon</option>
+                        <option value="Boss">Boss</option>
+
+                    </select>
+
+                    @if (Model.FloorId == 100)
+                    {
+                        <input type="hidden"
+                               name="EnemyType"
+                               value="Boss" />
+                    }
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Hp" class="form-label">
+                        Health Points (HP)
+                    </label>
+
+                    <input asp-for="Hp"
+                           type="number"
+                           min="1"
+                           max="99999"
+                           class="form-control" />
+
+                    <small class="text-muted">
+                        Allowed range: 1–99,999
+                    </small>
+
+                    <span asp-validation-for="Hp"
+                          class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Power" class="form-label">
+                        Attack Power
+                    </label>
+
+                    <input asp-for="Power"
+                           type="number"
+                           min="1"
+                           max="999"
+                           class="form-control" />
+
+                    <small class="text-muted">
+                        Allowed range: 1–999
+                    </small>
+
+                    <span asp-validation-for="Power"
+                          class="text-danger"></span>
+                </div>
+
+            </div>
+
+            <div class="editor-actions mt-4">
+
+                <button type="submit" class="btn btn-warning fw-bold">
+                    Save Changes
+                </button>
+
+                <a asp-page="/Floors"
+                   class="btn btn-outline-dark">
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+    </section>
+}
+
+<!-- Floors table -->
+<section class="floor-table-panel">
+
+    <div class="table-heading">
+        <div>
+            <p class="eyebrow">DUNGEON CONFIGURATION</p>
+            <h2>All Floors</h2>
+        </div>
+
+        <span class="floor-count">
+            @Model.Floors.Count Records
+        </span>
+    </div>
+
+    <div class="table-responsive">
+
+        <table class="table floor-table align-middle">
+
+            <thead>
+                <tr>
+                    <th>FLOOR</th>
+                    <th>ENEMY</th>
+                    <th>TYPE</th>
+                    <th>HEALTH</th>
+                    <th>POWER</th>
+                    <th>ACTION</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                @foreach (var floor in Model.Floors)
+                {
+                    <tr>
+                        <td>
+                            <strong class="floor-number">
+                                #@floor.Id
+                            </strong>
+                        </td>
+
+                        <td class="enemy-name">
+                            @floor.Name
+                        </td>
+
+                        <td>
+                            <span class="enemy-type type-@floor.Type.ToLowerInvariant()">
+                                @floor.Type
+                            </span>
+                        </td>
+
+                        <td>@floor.Hp.ToString("N0")</td>
+
+                        <td>@floor.Power</td>
+
+                        <td>
+                            <a asp-page="/Floors"
+                               asp-route-editFloor="@floor.Id"
+                               asp-route-search="@Model.SearchTerm"
+                               asp-route-type="@Model.SelectedType"
+                               class="btn btn-sm btn-outline-dark">
+                                Edit
+                            </a>
+                        </td>
+                    </tr>
+                }
+
+                @if (Model.Floors.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-center py-5">
+                            <strong>No matching floors found.</strong>
+                            <br />
+                            <small class="text-muted">
+                                Try changing your search or filters.
+                            </small>
+                        </td>
+                    </tr>
+                }
+
+            </tbody>
+
+        </table>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

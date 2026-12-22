@@ -1,0 +1,269 @@
+@page
+@model Aethra.Admin.Web.Pages.EnemyMovesModel
+
+@{
+    ViewData["Title"] = "Enemy Moves";
+    var isEditing = Model.MoveId != 0;
+}
+
+<div class="hero-panel mb-4">
+    <div class="eyebrow">GAME MANAGEMENT / COMBAT SYSTEM</div>
+    <h1>Enemy Moves</h1>
+    <p class="lead">
+        Configure enemy abilities, combat effects, power values and cooldowns.
+    </p>
+</div>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success">
+        @TempData["SuccessMessage"]
+    </div>
+}
+
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger">
+        @TempData["ErrorMessage"]
+    </div>
+}
+
+<div class="notice-panel">
+    <strong>Combat rule:</strong>
+    Every enemy type must retain at least one damage move.
+    The game must also retain a move for boss fights.
+</div>
+
+<div class="row g-4">
+
+    <!-- EDITOR -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+
+                <h4 class="fw-bold mb-3">
+                    @(isEditing ? "Edit Enemy Move" : "Add Enemy Move")
+                </h4>
+
+                <form method="post" asp-page-handler="Save">
+
+                    <input type="hidden" asp-for="MoveId" />
+
+                    <div asp-validation-summary="ModelOnly"
+                         class="text-danger mb-3">
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="EnemyType" class="form-label fw-bold">
+                            Enemy Type
+                        </label>
+
+                        <select asp-for="EnemyType" class="form-select">
+                            <option value="Slime">Slime</option>
+                            <option value="Skeleton">Skeleton</option>
+                            <option value="Demon">Demon</option>
+                            <option value="Dragon">Dragon</option>
+                            <option value="Boss">Boss</option>
+                        </select>
+
+                        <span asp-validation-for="EnemyType"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="MoveName" class="form-label fw-bold">
+                            Move Name
+                        </label>
+
+                        <input asp-for="MoveName"
+                               class="form-control"
+                               placeholder="e.g. Fire Breath" />
+
+                        <span asp-validation-for="MoveName"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="MoveType" class="form-label fw-bold">
+                            Move Type
+                        </label>
+
+                        <select asp-for="MoveType" class="form-select">
+                            <option value="Damage">Damage</option>
+                            <option value="Heal">Heal</option>
+                            <option value="Guard">Guard</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Value" class="form-label fw-bold">
+                            Value
+                        </label>
+
+                        <input asp-for="Value"
+                               type="number"
+                               min="1"
+                               max="999"
+                               class="form-control"
+                               placeholder="1 - 999" />
+
+                        <span asp-validation-for="Value"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Cooldown" class="form-label fw-bold">
+                            Cooldown
+                        </label>
+
+                        <input asp-for="Cooldown"
+                               type="number"
+                               min="0"
+                               max="99"
+                               class="form-control" />
+
+                        <span asp-validation-for="Cooldown"
+                              class="text-danger"></span>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input asp-for="IsBossMove"
+                               class="form-check-input" />
+
+                        <label asp-for="IsBossMove"
+                               class="form-check-label fw-bold">
+                            Boss Fight Move
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-dark w-100">
+                        @(isEditing ? "Update Move" : "Add Move")
+                    </button>
+
+                    @if (isEditing)
+                    {
+                        <a asp-page="/EnemyMoves"
+                           class="btn btn-outline-secondary w-100 mt-2">
+                            Cancel Editing
+                        </a>
+                    }
+
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MOVES TABLE -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="fw-bold mb-0">Configured Moves</h4>
+                    <span class="badge bg-dark">
+                        @Model.Moves.Count Moves
+                    </span>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+
+                        <thead>
+                            <tr>
+                                <th>Enemy</th>
+                                <th>Move</th>
+                                <th>Type</th>
+                                <th>Value</th>
+                                <th>Cooldown</th>
+                                <th>Boss</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var move in Model.Moves)
+                            {
+                                <tr>
+                                    <td class="fw-bold">
+                                        @move.EnemyType
+                                    </td>
+
+                                    <td>@move.Name</td>
+
+                                    <td>
+                                        @if (move.Type == "Damage")
+                                        {
+                                            <span class="badge bg-danger">Damage</span>
+                                        }
+                                        else if (move.Type == "Heal")
+                                        {
+                                            <span class="badge bg-success">Heal</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-primary">Guard</span>
+                                        }
+                                    </td>
+
+                                    <td>@move.Value</td>
+
+                                    <td>@move.Cooldown</td>
+
+                                    <td>
+                                        @if (move.IsBossMove)
+                                        {
+                                            <span class="badge bg-warning text-dark">
+                                                Yes
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">No</span>
+                                        }
+                                    </td>
+
+                                    <td>
+                                        <div class="d-flex gap-2">
+
+                                            <a asp-page="/EnemyMoves"
+                                               asp-route-editId="@move.Id"
+                                               class="btn btn-sm btn-outline-dark">
+                                                Edit
+                                            </a>
+
+                                            <form method="post"
+                                                  asp-page-handler="Delete"
+                                                  asp-route-id="@move.Id"
+                                                  onsubmit="return confirm('Are you sure you want to delete this move?');">
+
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-danger">
+                                                    Delete
+                                                </button>
+
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+
+                    </table>
+                </div>
+
+                @if (!Model.Moves.Any())
+                {
+                    <p class="text-muted text-center py-4">
+                        No enemy moves found.
+                    </p>
+                }
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,281 @@
+@page
+@model Aethra.Admin.Web.Pages.RewardsModel
+
+@{
+    ViewData["Title"] = "Rewards Management";
+}
+
+<div class="page-heading">
+    <div class="eyebrow">GAME CONTENT / REWARDS</div>
+    <h1>Rewards Management</h1>
+    <p class="lead">Configure random rewards and their probability weights.</p>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.SuccessMessage))
+{
+    <div class="alert alert-success mt-3">@Model.SuccessMessage</div>
+}
+
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="alert alert-danger mt-3">@Model.ErrorMessage</div>
+}
+
+<!-- Summary -->
+<div class="dashboard-grid mt-4">
+
+    <div class="stat-card">
+        <span>Total Rewards</span>
+        <strong>@Model.Rewards.Count</strong>
+        <small>Configured entries</small>
+    </div>
+
+    <div class="stat-card">
+        <span>Total Weight</span>
+        <strong>@Model.TotalWeight</strong>
+        <small>Combined probability weight</small>
+    </div>
+
+    <div class="stat-card">
+        <span>Reward Types</span>
+        <strong>@Model.Rewards.Select(r => r.RewardType).Distinct().Count()</strong>
+        <small>Available categories</small>
+    </div>
+
+    <div class="stat-card">
+        <span>Highest Weight</span>
+        <strong>@(Model.Rewards.Count > 0 ? Model.Rewards.Max(r => r.Weight) : 0)</strong>
+        <small>Largest individual weight</small>
+    </div>
+
+</div>
+
+<!-- Reward Form -->
+<div class="content-panel mt-4">
+
+    <div class="section-heading">
+        <div>
+            <div class="eyebrow">REWARD CONFIGURATION</div>
+            <h2>@(Model.Input.Id == 0 ? "Add New Reward" : "Edit Reward")</h2>
+        </div>
+    </div>
+
+    <form method="post" asp-page-handler="Save">
+
+        <input type="hidden" asp-for="Input.Id" />
+
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+        <div class="row g-3">
+
+            <div class="col-md-6">
+                <label asp-for="Input.RewardType" class="form-label">Reward Type</label>
+
+                <select asp-for="Input.RewardType" class="form-select" id="rewardType">
+                    <option value="Coins">Coins</option>
+                    <option value="Item">Item</option>
+                </select>
+
+                <span asp-validation-for="Input.RewardType" class="text-danger"></span>
+            </div>
+
+            <div class="col-md-6">
+                <label asp-for="Input.Amount" class="form-label">Amount / Quantity</label>
+
+                <input asp-for="Input.Amount"
+                       type="number"
+                       min="1"
+                       max="999999"
+                       class="form-control" />
+
+                <span asp-validation-for="Input.Amount" class="text-danger"></span>
+            </div>
+
+            <div class="col-md-6" id="itemNameContainer">
+                <label asp-for="Input.ItemName" class="form-label">Item Name</label>
+
+                <input asp-for="Input.ItemName"
+                       class="form-control"
+                       placeholder="Example: Health Potion" />
+
+                <span asp-validation-for="Input.ItemName" class="text-danger"></span>
+            </div>
+
+            <div class="col-md-6">
+                <label asp-for="Input.Weight" class="form-label">Reward Weight</label>
+
+                <input asp-for="Input.Weight"
+                       type="number"
+                       min="1"
+                       max="10000"
+                       class="form-control" />
+
+                <span asp-validation-for="Input.Weight" class="text-danger"></span>
+
+                <small class="text-muted">
+                    Higher weight means a higher chance of selection.
+                </small>
+            </div>
+
+        </div>
+
+        <div class="form-actions mt-4">
+
+            <button type="submit" class="btn btn-dark">
+                @(Model.Input.Id == 0 ? "Add Reward" : "Save Changes")
+            </button>
+
+            @if (Model.Input.Id != 0)
+            {
+                <a asp-page="/Rewards" class="btn btn-outline-secondary">
+                    Cancel
+                </a>
+            }
+
+        </div>
+
+    </form>
+
+</div>
+
+<!-- Reward Table -->
+<div class="content-panel mt-4 mb-5">
+
+    <div class="section-heading">
+        <div>
+            <div class="eyebrow">RANDOM REWARD TABLE</div>
+            <h2>Configured Rewards</h2>
+        </div>
+
+        <span class="badge bg-dark">@Model.Rewards.Count Rewards</span>
+    </div>
+
+    <div class="alert alert-info">
+        Probability = Individual Weight ÷ Total Weight × 100.
+        These percentages represent the relative chance of each reward.
+    </div>
+
+    <div class="table-responsive">
+
+        <table class="table align-middle admin-table">
+
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Reward Type</th>
+                    <th>Amount / Quantity</th>
+                    <th>Item</th>
+                    <th>Weight</th>
+                    <th>Probability</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                @if (Model.Rewards.Count == 0)
+                {
+                    <tr>
+                        <td colspan="7" class="text-center py-4">
+                            No rewards configured.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var reward in Model.Rewards)
+                    {
+                        <tr>
+
+                            <td>#@reward.Id</td>
+
+                            <td>
+                                <span class="badge @(reward.RewardType == "Coins" ? "bg-warning text-dark" : "bg-success")">
+                                    @reward.RewardType
+                                </span>
+                            </td>
+
+                            <td>@reward.Amount</td>
+
+                            <td>
+                                @(string.IsNullOrWhiteSpace(reward.ItemName)
+                                    ? "—"
+                                    : reward.ItemName)
+                            </td>
+
+                            <td>
+                                <strong>@reward.Weight</strong>
+                            </td>
+
+                            <td>
+                                <div class="probability-cell">
+
+                                    <strong>@reward.Probability.ToString("0.00")%</strong>
+
+                                    <div class="probability-track">
+                                        <div class="probability-fill"
+                                             style="width: @(Math.Clamp(reward.Probability, 0, 100))%">
+                                        </div>
+                                    </div>
+
+                                </div>
+                            </td>
+
+                            <td>
+                                <div class="d-flex gap-2">
+
+                                    <a asp-page="/Rewards"
+                                       asp-route-editId="@reward.Id"
+                                       class="btn btn-sm btn-outline-primary">
+                                        Edit
+                                    </a>
+
+                                    <form method="post"
+                                          asp-page-handler="Delete"
+                                          asp-route-id="@reward.Id"
+                                          onsubmit="return confirm('Delete this reward?');">
+
+                                        <button type="submit"
+                                                class="btn btn-sm btn-outline-danger">
+                                            Delete
+                                        </button>
+
+                                    </form>
+
+                                </div>
+                            </td>
+
+                        </tr>
+                    }
+                }
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+@section Scripts {
+
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        const rewardType = document.getElementById("rewardType");
+        const itemContainer = document.getElementById("itemNameContainer");
+
+        if (rewardType && itemContainer) {
+
+            function updateItemField() {
+                itemContainer.style.display =
+                    rewardType.value === "Item" ? "block" : "none";
+            }
+
+            rewardType.addEventListener("change", updateItemField);
+
+            updateItemField();
+        }
+    </script>
+
+}

@@ -1,0 +1,253 @@
+@page
+@model Aethra.Admin.Web.Pages.RunsModel
+
+@{
+    ViewData["Title"] = "Runs Management";
+}
+
+<div class="page-heading">
+    <div class="eyebrow">GAME INSIGHTS / RUN HISTORY</div>
+    <h1>Runs & Leaderboard</h1>
+    <p class="lead">
+        Review completed player runs, endings and dungeon performance.
+    </p>
+</div>
+
+@if (!string.IsNullOrEmpty(Model.SuccessMessage))
+{
+    <div class="alert alert-success mt-3">
+        @Model.SuccessMessage
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="alert alert-danger mt-3">
+        @Model.ErrorMessage
+    </div>
+}
+
+<!-- Summary Cards -->
+
+<div class="dashboard-grid mt-4">
+
+    <div class="stat-card">
+        <span>Total Runs</span>
+        <strong>@Model.TotalRuns</strong>
+        <small>Recorded player runs</small>
+    </div>
+
+    <div class="stat-card">
+        <span>Highest Floor</span>
+        <strong>@Model.HighestFloor</strong>
+        <small>Best floor reached</small>
+    </div>
+
+    <div class="stat-card">
+        <span>Average Duration</span>
+        <strong>@Model.AverageDuration</strong>
+        <small>Minutes per run</small>
+    </div>
+
+    <div class="stat-card">
+        <span>Displayed Runs</span>
+        <strong>@Model.Runs.Count</strong>
+        <small>Matching records</small>
+    </div>
+
+</div>
+
+<!-- Search and Filters -->
+
+<div class="content-panel mt-4">
+
+    <div class="section-heading">
+        <div>
+            <div class="eyebrow">LEADERBOARD FILTERS</div>
+            <h2>Find Player Runs</h2>
+        </div>
+    </div>
+
+    <form method="get">
+
+        <div class="row g-3 align-items-end">
+
+            <div class="col-md-6">
+                <label class="form-label">Search Player / Run ID</label>
+
+                <input type="text"
+                       name="search"
+                       value="@Model.SearchTerm"
+                       class="form-control"
+                       placeholder="Enter player name or run ID" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Ending</label>
+
+                <select name="ending" class="form-select">
+
+                    <option value="All"
+                            selected="@(Model.SelectedEnding == "All")">
+                        All Endings
+                    </option>
+
+                    <option value="True Ending"
+                            selected="@(Model.SelectedEnding == "True Ending")">
+                        True Ending
+                    </option>
+
+                    <option value="Hollow King Defeated"
+                            selected="@(Model.SelectedEnding == "Hollow King Defeated")">
+                        Hollow King Defeated
+                    </option>
+
+                    <option value="Dungeon Escape"
+                            selected="@(Model.SelectedEnding == "Dungeon Escape")">
+                        Dungeon Escape
+                    </option>
+
+                    <option value="Dungeon Defeat"
+                            selected="@(Model.SelectedEnding == "Dungeon Defeat")">
+                        Dungeon Defeat
+                    </option>
+
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-dark w-100">
+                    Filter
+                </button>
+            </div>
+
+        </div>
+
+    </form>
+
+</div>
+
+<!-- Runs Table -->
+
+<div class="content-panel mt-4 mb-5">
+
+    <div class="section-heading">
+
+        <div>
+            <div class="eyebrow">PLAYER PERFORMANCE</div>
+            <h2>Completed Runs</h2>
+        </div>
+
+        <span class="badge bg-dark">
+            @Model.Runs.Count Runs
+        </span>
+
+    </div>
+
+    <div class="table-responsive">
+
+        <table class="table align-middle admin-table">
+
+            <thead>
+                <tr>
+                    <th>Run ID</th>
+                    <th>Player</th>
+                    <th>Final Floor</th>
+                    <th>Ending</th>
+                    <th>Duration</th>
+                    <th>Completed At</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                @if (Model.Runs.Count == 0)
+                {
+                    <tr>
+                        <td colspan="7" class="text-center py-4">
+                            No matching runs found.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var run in Model.Runs)
+                    {
+                        <tr>
+
+                            <td>
+                                <strong>#@run.Id</strong>
+                            </td>
+
+                            <td>
+                                <strong>@run.PlayerName</strong>
+                            </td>
+
+                            <td>
+                                <span class="floor-number">
+                                    @run.FinalFloor / 100
+                                </span>
+                            </td>
+
+                            <td>
+                                @if (run.Ending == "True Ending"
+                                    || run.Ending == "Hollow King Defeated")
+                                {
+                                    <span class="badge bg-success">
+                                        @run.Ending
+                                    </span>
+                                }
+                                else if (run.Ending == "Dungeon Escape")
+                                {
+                                    <span class="badge bg-warning text-dark">
+                                        @run.Ending
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">
+                                        @run.Ending
+                                    </span>
+                                }
+                            </td>
+
+                            <td>
+                                @run.DurationMinutes min
+                            </td>
+
+                            <td>
+                                @run.CompletedAt.ToString("dd MMM yyyy, hh:mm tt")
+                            </td>
+
+                            <td>
+                                <form method="post"
+                                      asp-page-handler="Delete"
+                                      asp-route-id="@run.Id"
+                                      onsubmit="return confirm('Are you sure you want to permanently delete run #@run.Id?');">
+
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-danger">
+                                        Delete
+                                    </button>
+
+                                </form>
+                            </td>
+
+                        </tr>
+                    }
+                }
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <div class="runs-footer">
+        <strong>Admin note:</strong>
+        Deleting a run removes its leaderboard record.
+        This action should be audited when database integration is implemented.
+    </div>
+
+</div>

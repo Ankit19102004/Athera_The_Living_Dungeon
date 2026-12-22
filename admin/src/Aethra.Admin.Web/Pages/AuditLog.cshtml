@@ -1,0 +1,257 @@
+@page
+@model Aethra.Admin.Web.Pages.AuditLogModel
+
+@{
+    ViewData["Title"] = "Audit Log";
+}
+
+<div class="page-heading">
+    <div class="eyebrow">SYSTEM ACTIVITY / AUDIT TRAIL</div>
+    <h1>Audit Log</h1>
+    <p class="lead">
+        Track administrative changes made to game data.
+    </p>
+</div>
+
+<!-- Summary -->
+<div class="dashboard-grid mt-4">
+    <div class="stat-card">
+        <span>Total Activities</span>
+        <strong>@Model.TotalLogs</strong>
+        <small>Recorded audit entries</small>
+    </div>
+
+    <div class="stat-card">
+        <span>Displayed Entries</span>
+        <strong>@Model.Logs.Count</strong>
+        <small>Matching records</small>
+    </div>
+
+    <div class="stat-card">
+        <span>Updates</span>
+        <strong>@Model.Logs.Count(x => x.Action == "UPDATE")</strong>
+        <small>Modified records</small>
+    </div>
+
+    <div class="stat-card">
+        <span>Deletions</span>
+        <strong>@Model.Logs.Count(x => x.Action == "DELETE")</strong>
+        <small>Deleted records</small>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="content-panel mt-4">
+    <div class="section-heading">
+        <div>
+            <div class="eyebrow">ACTIVITY FILTERS</div>
+            <h2>Find Audit Records</h2>
+        </div>
+    </div>
+
+    <form method="get">
+        <div class="row g-3 align-items-end">
+
+            <div class="col-md-4">
+                <label class="form-label">Search</label>
+                <input type="text"
+                       name="search"
+                       value="@Model.SearchTerm"
+                       class="form-control"
+                       placeholder="Admin, table, record ID..." />
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">Table</label>
+                <select name="table" class="form-select">
+                    <option value="All"
+                            selected="@(Model.SelectedTable == "All")">
+                        All Tables
+                    </option>
+                    <option value="Enemies"
+                            selected="@(Model.SelectedTable == "Enemies")">
+                        Enemies
+                    </option>
+                    <option value="EnemyMoves"
+                            selected="@(Model.SelectedTable == "EnemyMoves")">
+                        Enemy Moves
+                    </option>
+                    <option value="Items"
+                            selected="@(Model.SelectedTable == "Items")">
+                        Items
+                    </option>
+                    <option value="Quests"
+                            selected="@(Model.SelectedTable == "Quests")">
+                        Quests
+                    </option>
+                    <option value="Rewards"
+                            selected="@(Model.SelectedTable == "Rewards")">
+                        Rewards
+                    </option>
+                    <option value="Runs"
+                            selected="@(Model.SelectedTable == "Runs")">
+                        Runs
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">Action</label>
+                <select name="action" class="form-select">
+                    <option value="All"
+                            selected="@(Model.SelectedAction == "All")">
+                        All Actions
+                    </option>
+                    <option value="INSERT"
+                            selected="@(Model.SelectedAction == "INSERT")">
+                        Insert
+                    </option>
+                    <option value="UPDATE"
+                            selected="@(Model.SelectedAction == "UPDATE")">
+                        Update
+                    </option>
+                    <option value="DELETE"
+                            selected="@(Model.SelectedAction == "DELETE")">
+                        Delete
+                    </option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">From Date</label>
+                <input type="date"
+                       name="fromDate"
+                       value="@Model.FromDate?.ToString("yyyy-MM-dd")"
+                       class="form-control" />
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">To Date</label>
+                <input type="date"
+                       name="toDate"
+                       value="@Model.ToDate?.ToString("yyyy-MM-dd")"
+                       class="form-control" />
+            </div>
+
+            <div class="col-12 d-flex gap-2">
+                <button type="submit" class="btn btn-dark">
+                    Apply Filters
+                </button>
+
+                <a asp-page="/AuditLog"
+                   class="btn btn-outline-secondary">
+                    Clear Filters
+                </a>
+            </div>
+
+        </div>
+    </form>
+</div>
+
+<!-- Audit Table -->
+<div class="content-panel mt-4 mb-5">
+    <div class="section-heading">
+        <div>
+            <div class="eyebrow">ADMIN ACTIVITY HISTORY</div>
+            <h2>Recorded Changes</h2>
+        </div>
+
+        <span class="badge bg-dark">
+            @Model.Logs.Count Entries
+        </span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table align-middle admin-table">
+
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Admin</th>
+                    <th>Table</th>
+                    <th>Record ID</th>
+                    <th>Action</th>
+                    <th>Old Value</th>
+                    <th>New Value</th>
+                    <th>Date & Time</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @if (Model.Logs.Count == 0)
+                {
+                    <tr>
+                        <td colspan="8" class="text-center py-4">
+                            No audit records found.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var log in Model.Logs)
+                    {
+                        <tr>
+                            <td>#@log.Id</td>
+
+                            <td>
+                                <strong>@log.AdminName</strong>
+                            </td>
+
+                            <td>
+                                <span class="badge bg-secondary">
+                                    @log.TableName
+                                </span>
+                            </td>
+
+                            <td>#@log.RecordId</td>
+
+                            <td>
+                                @if (log.Action == "INSERT")
+                                {
+                                    <span class="badge bg-success">
+                                        INSERT
+                                    </span>
+                                }
+                                else if (log.Action == "UPDATE")
+                                {
+                                    <span class="badge bg-primary">
+                                        UPDATE
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">
+                                        DELETE
+                                    </span>
+                                }
+                            </td>
+
+                            <td>
+                                <span class="audit-value old-value">
+                                    @log.OldValue
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="audit-value new-value">
+                                    @log.NewValue
+                                </span>
+                            </td>
+
+                            <td>
+                                @log.CreatedAt.ToString("dd MMM yyyy, hh:mm tt")
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+
+        </table>
+    </div>
+
+    <div class="runs-footer">
+        <strong>Read-only:</strong>
+        Audit records cannot be edited or deleted through the admin panel.
+        Every database change should create an audit entry.
+    </div>
+</div>

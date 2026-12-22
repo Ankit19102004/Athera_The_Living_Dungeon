@@ -1,0 +1,223 @@
+@page
+@model Aethra.Admin.Web.Pages.ItemsModel
+
+@{
+    ViewData["Title"] = "Items Management";
+}
+
+<section class="hero-panel">
+    <p class="eyebrow">GAME MANAGEMENT · STORE</p>
+    <h1>Items Management</h1>
+    <p class="lead">Manage weapons, armor, potions and other dungeon items.</p>
+</section>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success mt-4">
+        @TempData["SuccessMessage"]
+    </div>
+}
+
+<div class="floor-summary mt-4">
+    <div class="floor-summary-card">
+        <span>Total Items</span>
+        <strong>@Model.Items.Count</strong>
+    </div>
+
+    <div class="floor-summary-card">
+        <span>Creative Items</span>
+        <strong>@Model.Items.Count(x => x.IsCreative)</strong>
+    </div>
+
+    <div class="floor-summary-card">
+        <span>Zero Price</span>
+        <strong>@Model.Items.Count(x => x.Price == 0)</strong>
+    </div>
+</div>
+
+<section class="floor-toolbar mt-4">
+    <form method="get" class="floor-filter-form">
+        <input name="search"
+               value="@Model.SearchTerm"
+               placeholder="Search items..."
+               class="form-control" />
+
+        <select name="type" class="form-select">
+            <option value="All">All Types</option>
+            @foreach (var type in new[] { "Weapon", "Shield", "Armor", "Potion", "Elixir" })
+            {
+                <option value="@type" selected="@(Model.SelectedType == type)">
+                    @type
+                </option>
+            }
+        </select>
+
+        <button class="btn btn-dark" type="submit">Search</button>
+        <a asp-page="/Items" class="btn btn-outline-dark">Reset</a>
+    </form>
+</section>
+
+<section class="floor-editor mt-4">
+    <div class="editor-heading">
+        <div>
+            <p class="eyebrow">ITEM CONFIGURATION</p>
+            <h2>@(Model.Input.Id == 0 ? "Add New Item" : "Edit Item")</h2>
+        </div>
+    </div>
+
+    <form method="post" asp-page-handler="Save">
+
+        <input type="hidden" asp-for="Input.Id" />
+
+        <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+        <div class="row g-3">
+
+            <div class="col-md-6">
+                <label class="form-label">Item Name</label>
+                <input asp-for="Input.Name" class="form-control" />
+                <span asp-validation-for="Input.Name" class="text-danger"></span>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Item Type</label>
+                <select asp-for="Input.Type" class="form-select">
+                    <option>Weapon</option>
+                    <option>Shield</option>
+                    <option>Armor</option>
+                    <option>Potion</option>
+                    <option>Elixir</option>
+                </select>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Price (Coins)</label>
+                <input asp-for="Input.Price"
+                       type="number"
+                       min="0"
+                       class="form-control" />
+                <span asp-validation-for="Input.Price" class="text-danger"></span>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label">Effect Value</label>
+                <input asp-for="Input.Effect"
+                       type="number"
+                       min="0"
+                       class="form-control" />
+                <span asp-validation-for="Input.Effect" class="text-danger"></span>
+            </div>
+
+            <div class="col-12">
+                <div class="form-check">
+                    <input asp-for="Input.IsCreative" class="form-check-input" />
+                    <label asp-for="Input.IsCreative" class="form-check-label">
+                        Creative Item
+                    </label>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="mt-4">
+            <button type="submit" class="btn btn-warning fw-bold">
+                Save Item
+            </button>
+
+            <a asp-page="/Items" class="btn btn-outline-dark ms-2">
+                Clear
+            </a>
+        </div>
+
+    </form>
+</section>
+
+<section class="floor-table-panel mt-4">
+
+    <div class="table-heading">
+        <div>
+            <p class="eyebrow">STORE CATALOGUE</p>
+            <h2>All Items</h2>
+        </div>
+
+        <span class="floor-count">@Model.Items.Count Records</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table floor-table align-middle">
+
+            <thead>
+                <tr>
+                    <th>ITEM</th>
+                    <th>TYPE</th>
+                    <th>PRICE</th>
+                    <th>EFFECT</th>
+                    <th>CREATIVE</th>
+                    <th>ACTION</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td><strong>@item.Name</strong></td>
+
+                        <td>@item.Type</td>
+
+                        <td>
+                            @if (item.Price == 0)
+                            {
+                                <span class="text-danger fw-bold">0 Coins</span>
+                            }
+                            else
+                            {
+                                @item.Price
+                            }
+                        </td>
+
+                        <td>@item.Effect</td>
+
+                        <td>
+                            @(item.IsCreative ? "Yes" : "No")
+                        </td>
+
+                        <td>
+                            <a asp-page="/Items"
+                               asp-route-edit="@item.Id"
+                               class="btn btn-sm btn-outline-dark">
+                                Edit
+                            </a>
+
+                            <form method="post"
+                                  asp-page-handler="Delete"
+                                  asp-route-id="@item.Id"
+                                  class="d-inline"
+                                  onsubmit="return confirm('Delete this item?');">
+
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-danger">
+                                    Delete
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+
+                @if (Model.Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-center py-5">
+                            No items found.
+                        </td>
+                    </tr>
+                }
+            </tbody>
+
+        </table>
+    </div>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
